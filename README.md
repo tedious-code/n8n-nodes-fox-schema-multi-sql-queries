@@ -6,6 +6,76 @@ Supports **PostgreSQL**, **CockroachDB**, **YugabyteDB**, **Amazon Redshift**, *
 
 *(Db2 is intentionally excluded because native `ibm_db` cannot install through n8n's community-node installer.)*
 
+---
+
+## Installation
+
+1. In n8n, go to **Settings → Community Nodes**.
+2. Click **Install** and enter `n8n-nodes-fox-schema-multi-sql-queries`.
+3. Install the database driver(s) you need on your n8n host (see [Runtime Drivers](#runtime-drivers-install-on-the-n8n-host) below).
+
+---
+
+## Demo & Screenshots
+
+- **Sample workflow:** [examples/sample-workflow-multi-sql-queries.json](examples/sample-workflow-multi-sql-queries.json)
+
+### Canvas Execution (Chained Serial SQL Pipeline)
+Step 1 (`customer`) looks up a customer by `{{ $json.customerEmail }}`, and Step 2 (`orders`) immediately queries that customer's orders using `{{ $pipeline.customer.data[0].id }}` inside a single node.
+
+![Canvas Execution](https://raw.githubusercontent.com/tedious-code/n8n-nodes-fox-schema-multi-sql-queries/main/screenshots/canvas-executed.png)
+
+### Node Configuration, Input & Output
+![Node Input and Output](https://raw.githubusercontent.com/tedious-code/n8n-nodes-fox-schema-multi-sql-queries/main/screenshots/node-input-output.png)
+
+### Example Input & Output (`Execute Serial Pipe` + `Merge All Responses into an Object`)
+
+Input:
+```json
+[
+  {
+    "customerEmail": "alice@example.com"
+  }
+]
+```
+
+Configured queries:
+1. `customer` → `SELECT id, name, email, tier FROM demo_a.customers WHERE email = '{{ $json.customerEmail }}'`
+2. `orders` → `SELECT id, total, status, notes FROM demo_a.orders WHERE customer_id = {{ $pipeline.customer.data[0].id }} ORDER BY id`
+
+Output:
+```json
+[
+  {
+    "customer": {
+      "alias": "customer",
+      "dialect": "postgres",
+      "connection": "default",
+      "success": true,
+      "rowCount": 1,
+      "data": [
+        { "id": 1, "name": "Alice Nguyen", "email": "alice@example.com", "tier": "standard" }
+      ],
+      "durationMs": 47
+    },
+    "orders": {
+      "alias": "orders",
+      "dialect": "postgres",
+      "connection": "default",
+      "success": true,
+      "rowCount": 2,
+      "data": [
+        { "id": 101, "total": "698.00", "status": "delivered", "notes": "Annual enterprise renewal" },
+        { "id": 102, "total": "199.00", "status": "confirmed", "notes": "Additional seat" }
+      ],
+      "durationMs": 2
+    }
+  }
+]
+```
+
+---
+
 ## Features
 
 - **Flexible Database Connections**:
